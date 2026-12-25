@@ -367,8 +367,8 @@ fn a_pump_round_handles_what_was_queued_then_turns() {
     assert_eq!(shown, ["1", "2", "3", "4"]);
     assert_eq!(
         wakes.load(Ordering::SeqCst),
-        1,
-        "the press the rounds left asks for a pump"
+        2,
+        "the first press, and the one the rounds left, ask for a pump"
     );
     // The next pumps go on in order, four presses each, every one committed.
     for _ in 1..PRESSES / 4 {
@@ -383,4 +383,58 @@ fn a_pump_round_handles_what_was_queued_then_turns() {
     assert!(texts(&rx).is_empty());
     assert_eq!(wakes.load(Ordering::SeqCst), before);
     AGAIN.with(|again| *again.borrow_mut() = None);
+}
+
+#[component]
+fn Hosted() -> impl IntoElement {
+    let shown = signal(String::from("waiting"));
+    on_host_event("greet", move |data: &nsh_core::JsonValue| {
+        shown.set(format!("event {data}"));
+    });
+    spawn(async move {
+        if let Ok(answer) = host_call("ask", nsh_core::JsonValue::Null).await {
+            shown.set(format!("answer {answer}"));
+        }
+    });
+    text(move || shown.get())
+}
+
+/// What the embedding app sends from outside a pump asks for one, whichever
+/// way it goes: an event, or a late answer to a call.
+#[test]
+fn what_the_embedding_app_sends_wakes_the_host() {
+    let (tx, rx) = crossbeam_channel::unbounded();
+    let host = nsh_engine::HostChannel::new();
+    let kept = Arc::new(Mutex::new(None));
+    let keep = kept.clone();
+    host.handle("ask", move |call| *keep.lock().unwrap() = call.into_reply());
+    let config = EngineConfig {
+        host: host.clone(),
+        ..EngineConfig::new(App::Rust(
+            Root::of::<Hosted>().capabilities_json(r#"{ "host": ["ask"] }"#),
+        ))
+    };
+    let mut engine = LocalEngine::start(config, ApproxTextEngine, ChannelSink(tx)).unwrap();
+    let wakes = Arc::new(AtomicUsize::new(0));
+    let counted = wakes.clone();
+    engine.set_wake(Arc::new(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+    }));
+    engine.pump();
+    texts(&rx);
+
+    let before = wakes.load(Ordering::SeqCst);
+    host.send("greet", nsh_core::JsonValue::from(1)).unwrap();
+    let event = wakes.load(Ordering::SeqCst) - before;
+    engine.pump();
+    assert_eq!(texts(&rx).last().map(String::as_str), Some("event 1"));
+
+    let before = wakes.load(Ordering::SeqCst);
+    let reply = kept.lock().unwrap().take().expect("the call came");
+    reply.resolve(nsh_core::JsonValue::from(2));
+    let answer = wakes.load(Ordering::SeqCst) - before;
+    engine.pump();
+    assert_eq!(texts(&rx).last().map(String::as_str), Some("answer 2"));
+
+    assert_eq!((event, answer), (1, 1), "wakes for (event, answer)");
 }

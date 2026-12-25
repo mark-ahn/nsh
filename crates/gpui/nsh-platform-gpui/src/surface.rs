@@ -584,8 +584,6 @@ impl Surface {
     }
 
     pub(crate) fn control(&self, f: impl FnOnce(&EngineControl)) {
-        #[cfg(target_arch = "wasm32")]
-        crate::local::pump_all();
         if let Some(control) = &*self.control.borrow() {
             f(control);
         }

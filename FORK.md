@@ -30,12 +30,13 @@ build needs a clang with the wasm target: set `CC_wasm32_unknown_unknown` and `A
 ## What differs
 
 - Engine: a browser has no thread for it, so `LocalEngine` runs on GPUI's main thread, driven by timers
-  (`crates/gpui/nsh-platform-gpui/src/local.rs`). After sending to an app through its host from outside, call
-  `nsh_platform_gpui::pump_all()`, which exists on wasm only.
+  (`crates/gpui/nsh-platform-gpui/src/local.rs`). The senders of its queue wake it
+  (`crates/nsh-engine/src/queue.rs`), so apps use it as on native.
 - Images: read with GPUI's HTTP client (the browser's `fetch`) and decoded on the main thread
   (`crates/nsh-core/src/image/loader.rs`).
 - Clocks: `nsh_core::time::Instant` in place of `std::time::Instant` (the same type on native).
 - What needs an operating system (windows, system settings, pickers) does nothing on wasm.
+- `Date`'s local time is UTC on wasm: QuickJS's C shim (`quickjs-jit-sys`) knows no time zone.
 
 Not available on wasm yet: `net`, `websocket`, `shader`, `webview`, `crypto`, `zlib`, `updater`, and the features of
 `nsh-base` other than `plot`.

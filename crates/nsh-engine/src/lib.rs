@@ -29,6 +29,7 @@ pub mod logging;
 #[cfg(feature = "net")]
 pub mod net;
 pub mod perf;
+mod queue;
 mod script;
 #[cfg_attr(not(feature = "shader"), path = "shader_off.rs")]
 pub mod shader;
@@ -66,7 +67,7 @@ use std::{
 };
 
 pub use app_directory::app_dir_name;
-use crossbeam_channel::{Receiver, Sender};
+use crossbeam_channel::Receiver;
 pub use host_profile::HOST_PARTS;
 #[cfg(feature = "js-core")]
 pub use host_profile::host_profile;
@@ -104,6 +105,7 @@ pub use nsh_js::{CoverageSink, CoverageSnapshot};
 /// Signed packages, release-key certificates, revocations and trust stores.
 #[cfg(feature = "js-core")]
 pub use nsh_package as package;
+use queue::Sender;
 use rustc_hash::FxHashMap;
 #[cfg(not(target_arch = "wasm32"))]
 pub use storage::{FileStorage, resolve_data_dir, support_dir};
@@ -2968,7 +2970,7 @@ impl Engine {
         let resources = LaunchResources::open(&config);
         let image_cache = resources.image_cache.clone();
         let media_files = resources.media_files.clone();
-        let (tx, rx) = crossbeam_channel::unbounded();
+        let (tx, rx) = queue::unbounded();
         let modality = Arc::default();
         let downloads = nsh_core::webview::downloads::DownloadCleanup::new();
         setup(&EngineControl {
@@ -3263,7 +3265,7 @@ impl<M: TextEngine + 'static> LocalEngine<M> {
         sink: S,
         setup: impl FnOnce(&EngineControl),
     ) -> Option<Self> {
-        let (tx, rx) = crossbeam_channel::unbounded();
+        let (tx, rx) = queue::unbounded();
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let downloads = nsh_core::webview::downloads::DownloadCleanup::new();
         let control = EngineControl {
@@ -3295,7 +3297,9 @@ impl<M: TextEngine + 'static> LocalEngine<M> {
         self.control.clone()
     }
 
-    /// Calls `wake` when there is work outside a [`pump`](Self::pump): a
+    /// Calls `wake` when there is work outside a [`pump`](Self::pump):
+    /// something is sent to the engine (through its [`EngineControl`] or its
+    /// [`HostChannel`], or in answer to a call), a
     /// component task is woken or Rust posts a JS call while no pump runs
     /// (a callback of the host's completing what a task waits for, such as
     /// a WebSocket message through wasm-bindgen), once per wake-up, or a
@@ -3305,16 +3309,18 @@ impl<M: TextEngine + 'static> LocalEngine<M> {
     /// over) it runs without calling `wake`. If work is already queued,
     /// this calls `wake` synchronously before returning.
     pub fn set_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
-        let tx = self.control.tx.clone();
         let pumping = self.pumping.clone();
         let host = wake.clone();
-        let notify: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
-            let _ = tx.send(Message::Wake);
-            // After the send: a pump that is ending sees the message
-            // (`pump` clears the flag, then looks at the queue).
+        // After the send: a pump that is ending sees the message
+        // (`pump` clears the flag, then looks at the queue).
+        self.control.tx.set_wake(Arc::new(move || {
             if !pumping.load(std::sync::atomic::Ordering::SeqCst) {
                 host();
             }
+        }));
+        let tx = self.control.tx.clone();
+        let notify: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+            let _ = tx.send(Message::Wake);
         });
         self.driver.state.core.set_task_notify(notify.clone());
         self.driver.state.net.notify.set(notify.clone());
@@ -7869,7 +7875,7 @@ mod download_cleanup_tests {
         let cleanup = nsh_core::webview::DownloadCleanup::new();
         cleanup.register_staging(7, "d1", dir.clone(), leaf.clone());
 
-        let (tx, rx) = crossbeam_channel::unbounded();
+        let (tx, rx) = queue::unbounded();
         let control = EngineControl {
             tx,
             modality: Arc::default(),

@@ -90,14 +90,3 @@ fn pump(id: u64) {
         }
     });
 }
-
-/// Pumps every engine, soon.
-pub(crate) fn pump_all() {
-    rt::invoke(|| {
-        let ids: Vec<u64> = ENGINES.with_borrow(|engines| {
-            let live = engines.iter().filter_map(Weak::upgrade);
-            live.map(|engine| engine.id).collect()
-        });
-        ids.into_iter().for_each(pump);
-    });
-}
