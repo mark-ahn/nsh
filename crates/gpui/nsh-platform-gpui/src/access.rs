@@ -2493,7 +2493,7 @@ mod tests {
         let base = build(surface.key(), &surface.root, (0.0, 0.0), 2.0, &field);
         let mut linear_entries = base.entries.clone();
         let target = node_id(surface.key(), 2);
-        let t0 = std::time::Instant::now();
+        let t0 = nsh_core::time::Instant::now();
         {
             let pos = linear_entries.iter().position(|e| e.id == target).unwrap();
             let entry = linear_entries.swap_remove(pos);
@@ -2510,7 +2510,7 @@ mod tests {
         }
         let before_take = t0.elapsed();
 
-        let t1 = std::time::Instant::now();
+        let t1 = nsh_core::time::Instant::now();
         let (_, below, skipped) = base.copy_subtree(target).unwrap();
         let after_take = t1.elapsed();
         assert_eq!(below.len(), n as usize);
@@ -2518,7 +2518,7 @@ mod tests {
 
         // Benchmark 2: 60 idle frames calling `surface.resized` + `cached_build`
         // (real prepaint sequence, zero Built clone on cache hits).
-        let t2 = std::time::Instant::now();
+        let t2 = nsh_core::time::Instant::now();
         for _ in 0..60 {
             surface.resized(800.0, 600.0, 2.0);
             let b = build(surface.key(), &surface.root, (0.0, 0.0), 2.0, &field);
@@ -2526,7 +2526,7 @@ mod tests {
         }
         let before_60 = t2.elapsed();
 
-        let t3 = std::time::Instant::now();
+        let t3 = nsh_core::time::Instant::now();
         let mut hits = 0usize;
         for _ in 0..60 {
             surface.resized(800.0, 600.0, 2.0);

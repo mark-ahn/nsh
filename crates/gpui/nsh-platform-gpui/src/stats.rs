@@ -14,7 +14,7 @@
 //! (what made GPUI draw). GPUI's own drawing and presenting are not in
 //! these: `ZED_MEASUREMENTS=1` logs them (`frame duration`).
 
-use std::time::Instant;
+use nsh_core::time::Instant;
 
 /// Readings over the current second.
 #[derive(Default)]

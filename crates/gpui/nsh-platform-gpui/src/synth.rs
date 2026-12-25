@@ -60,7 +60,7 @@ pub(crate) async fn drawn(window: AnyWindowHandle, cx: &mut AsyncApp) -> bool {
     }) else {
         return false;
     };
-    let start = std::time::Instant::now();
+    let start = nsh_core::time::Instant::now();
     while !done.get() {
         if start.elapsed() > Duration::from_secs(1) {
             if !cx.update(|cx| crate::window::in_background(cx)) {

@@ -537,7 +537,7 @@ pub(crate) fn draw(cx: &mut DrawCx<'_>, state: &ViewState) {
     if !fresh {
         let text = cx.window.text_system().clone();
         let system = cx.app.text_system().clone();
-        let started = std::time::Instant::now();
+        let started = nsh_core::time::Instant::now();
         let recorded = record(
             drawing,
             &canvas.args,
@@ -662,6 +662,12 @@ fn worker_text(system: &Arc<gpui::TextSystem>) -> Rc<WindowTextSystem> {
 
 /// Queues `job` on the canvas workers (started on first use).
 fn spawn(job: Job) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::rt::invoke(move || rasterize(job));
+        return;
+    }
+    #[allow(unreachable_code)]
     static POOL: std::sync::OnceLock<crossbeam_channel::Sender<Job>> = std::sync::OnceLock::new();
     let tx = POOL.get_or_init(|| {
         let (tx, rx) = crossbeam_channel::unbounded::<Job>();
@@ -686,7 +692,7 @@ fn spawn(job: Job) {
 
 /// Rasterizes and uploads `job` (a worker), handing it to its canvas.
 fn rasterize(job: Job) {
-    let started = std::time::Instant::now();
+    let started = nsh_core::time::Instant::now();
     let mut recorded = record(
         &job.drawing,
         &job.args,
@@ -2319,11 +2325,19 @@ fn load_fonts(fonts: &mut Fonts) {
     if fonts.db.is_some() || fonts.loading {
         return;
     }
-    fonts.loading = true;
+    #[cfg(target_arch = "wasm32")]
+    {
+        fonts.db = Some(Arc::new(fontdb::Database::new()));
+        return;
+    }
+    #[allow(unreachable_code)]
+    {
+        fonts.loading = true;
+    }
     let spawned = std::thread::Builder::new()
         .name("nsh-canvas-fonts".into())
         .spawn(|| {
-            let started = std::time::Instant::now();
+            let started = nsh_core::time::Instant::now();
             let mut db = fontdb::Database::new();
             db.load_system_fonts();
             log::debug!(
@@ -2378,7 +2392,7 @@ fn wait_for_fonts(surface: &Rc<Surface>, view: &NshView) {
 /// system's fonts are found, starting the search if needed; gives up after
 /// `limit`, drawing text as before they are found.
 fn wait_for_fonts_here(limit: std::time::Duration) {
-    let started = std::time::Instant::now();
+    let started = nsh_core::time::Instant::now();
     loop {
         {
             let mut fonts = fonts();

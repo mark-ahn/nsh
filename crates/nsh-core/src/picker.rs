@@ -676,7 +676,6 @@ pub fn dialog_extensions(request: &PickRequest) -> &'static [&'static str] {
 /// The files at `paths`, read as they are (the backends without an image
 /// encoder: Windows, Linux, GPUI), at most the request's limit; those that
 /// cannot be read are left out.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_files(paths: &[std::path::PathBuf], request: &PickRequest) -> Vec<PickedFile> {
     paths
         .iter()
@@ -699,7 +698,6 @@ pub fn read_files(paths: &[std::path::PathBuf], request: &PickRequest) -> Vec<Pi
 /// those larger than the request reads ([`FilePickRequest::size_limit`])
 /// are not read: they answer with their names and sizes
 /// ([`PickedStatus::TooLarge`]).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_picked_files(
     paths: &[std::path::PathBuf],
     request: &FilePickRequest,
@@ -707,7 +705,6 @@ pub fn read_picked_files(
     read_paths(paths, request, request.size_limit())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_paths(
     paths: &[std::path::PathBuf],
     request: &FilePickRequest,

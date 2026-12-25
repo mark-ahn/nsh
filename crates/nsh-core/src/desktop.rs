@@ -20,7 +20,6 @@ use crate::{
 };
 
 mod login_item;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod menu_icon;
 pub mod window;
 mod window_state;

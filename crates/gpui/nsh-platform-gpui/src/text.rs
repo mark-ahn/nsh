@@ -158,7 +158,10 @@ const TEXT_SYMBOLS: &[&str] = &[
 pub(crate) const MONOSPACE: &[&str] = &["Menlo", "SF Mono", "Monaco", "Courier New"];
 #[cfg(windows)]
 pub(crate) const MONOSPACE: &[&str] = &["Cascadia Mono", "Consolas", "Courier New"];
-#[cfg(not(any(target_os = "macos", windows)))]
+// No system fonts in a browser: the one GPUI Kit's web apps bundle.
+#[cfg(target_arch = "wasm32")]
+pub(crate) const MONOSPACE: &[&str] = &["JetBrains Mono"];
+#[cfg(not(any(target_os = "macos", windows, target_arch = "wasm32")))]
 pub(crate) const MONOSPACE: &[&str] = &[
     "DejaVu Sans Mono",
     "Noto Sans Mono",

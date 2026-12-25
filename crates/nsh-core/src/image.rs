@@ -28,22 +28,16 @@ use std::{
 
 use rustc_hash::FxHashMap;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[cfg(feature = "animation-gif")]
 pub mod animation;
-#[cfg(not(target_arch = "wasm32"))]
 mod cache;
-#[cfg(not(target_arch = "wasm32"))]
 pub use cache::{CacheHeaders, DEFAULT_DISK_CACHE_SIZE, DiskCache, Fetched, Lookup, Validators};
-#[cfg(not(target_arch = "wasm32"))]
 mod decoded;
 #[doc(hidden)]
 pub mod header;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod loader;
 mod memory;
 mod natural;
-#[cfg(not(target_arch = "wasm32"))]
 pub use decoded::{Decoded, Decoder, Done, Frames, Images, Key, Request, Target, Want};
 pub use memory::{Budget, Lease, MemoryCache, bucket, budget, default_budget, wanted};
 pub use natural::Natural;

@@ -1274,9 +1274,7 @@ mod tests {
     #[test]
     #[ignore = "benchmark: sticky scroll batch inserts"]
     fn bench_sticky_insert_batch() {
-        use std::time::Instant;
-
-        use nsh_core::{MountItem, NodeId, ROOT_ID};
+        use nsh_core::{MountItem, NodeId, ROOT_ID, time::Instant};
 
         let apply_batch = |surface: &Rc<Surface>, items: &[MountItem]| {
             let mut mounter = surface.mounter.borrow_mut();

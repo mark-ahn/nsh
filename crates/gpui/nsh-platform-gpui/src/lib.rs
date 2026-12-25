@@ -23,7 +23,12 @@
 //! Windows backend's (its virtual key codes included, [`keys`]). Off the
 //! desktop this crate is empty.
 
-#![cfg(any(target_os = "linux", target_os = "macos", windows))]
+#![cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    windows,
+    target_arch = "wasm32"
+))]
 
 mod access;
 #[cfg(feature = "dev")]
@@ -45,6 +50,8 @@ mod input;
 mod key_focus;
 mod keymap;
 mod keys;
+#[cfg(target_arch = "wasm32")]
+mod local;
 mod mount;
 mod native;
 mod navigation;
@@ -69,6 +76,14 @@ mod window;
 mod tests;
 
 pub use gpui;
+
+/// Runs, soon, what [`AppView::host`]'s channel was sent: in a browser the
+/// engine has no thread that waits for it.
+#[cfg(target_arch = "wasm32")]
+pub fn pump_all() {
+    local::pump_all();
+}
+
 pub use nsh_base::{Theme, ThemeError};
 pub use nsh_core::{
     desktop::WindowBackend,

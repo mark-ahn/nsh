@@ -362,7 +362,7 @@ pub(super) fn draw_resampled(
         outline,
     };
     if turned.resampled.as_ref().is_none_or(|r| !r.key.same(&key)) {
-        let started = std::time::Instant::now();
+        let started = nsh_core::time::Instant::now();
         let Some(pixels) = image.as_bytes(frame) else {
             return true;
         };
@@ -665,7 +665,7 @@ mod tests {
                 .flat_map(|i| [(i % 251) as u8, (i % 241) as u8, (i % 239) as u8, 255])
                 .collect();
             let points = px as f32 / 2.0;
-            let started = std::time::Instant::now();
+            let started = nsh_core::time::Instant::now();
             for degrees in 0..360 {
                 let half = points / 2.0;
                 let t = Mat4::new()

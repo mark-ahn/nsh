@@ -822,7 +822,7 @@ mod tests {
         };
 
         let (_r1, p1, kids1, inv1) = setup();
-        let t0 = std::time::Instant::now();
+        let t0 = nsh_core::time::Instant::now();
         for c in &kids1 {
             c.unparent();
         }
@@ -831,7 +831,7 @@ mod tests {
         assert_eq!(inv1.get(), n as usize);
 
         let (_r2, p2, kids2, inv2) = setup();
-        let t1 = std::time::Instant::now();
+        let t1 = nsh_core::time::Instant::now();
         p2.unparent_children(&kids2);
         let after = t1.elapsed();
         assert!(p2.child_views().is_empty());
@@ -961,7 +961,7 @@ mod tests {
 
         for (name, root, expected) in [("list_10k", &list, 0), ("editor_10k", &editor, 1)] {
             let mut hits_before = 0usize;
-            let t0 = std::time::Instant::now();
+            let t0 = nsh_core::time::Instant::now();
             for _ in 0..FRAMES {
                 walk_all(root, &mut hits_before);
             }
@@ -969,7 +969,7 @@ mod tests {
             assert_eq!(hits_before, expected * FRAMES);
 
             let mut hits_after = 0usize;
-            let t1 = std::time::Instant::now();
+            let t1 = nsh_core::time::Instant::now();
             for _ in 0..FRAMES {
                 walk_pruned(root, &mut hits_after);
             }

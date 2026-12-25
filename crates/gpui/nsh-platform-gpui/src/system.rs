@@ -550,6 +550,26 @@ fn text_scale(percent: Option<u32>) -> f32 {
         .map_or(1.0, |p| p as f32 / 100.0)
 }
 
+#[cfg(target_arch = "wasm32")]
+mod os {
+    use super::Settings;
+    pub(super) fn watch() {}
+    pub(super) fn accent() -> Option<nsh_core::Color> {
+        None
+    }
+    pub(super) fn settings() -> Settings {
+        Settings {
+            font_scale: 1.0,
+            reduce_motion: false,
+            rtl: false,
+            screen_reader: false,
+            locale: Default::default(),
+            locale_settings: Default::default(),
+            os_version: (0, 0),
+        }
+    }
+}
+
 #[cfg(target_os = "linux")]
 mod os {
     use std::cell::Cell;

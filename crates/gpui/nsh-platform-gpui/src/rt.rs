@@ -29,6 +29,11 @@ thread_local! {
 /// refresh the app handle). Called when the first surface is made.
 pub(crate) fn init(cx: &mut App) {
     APP.with(|a| *a.borrow_mut() = Some(cx.to_async()));
+    #[cfg(target_arch = "wasm32")]
+    let _ = nsh_core::image::loader::WEB.set(nsh_core::image::loader::Web {
+        defer: |job| invoke(job),
+        fetch,
+    });
     if JOBS.get().is_some() {
         return;
     }
@@ -67,6 +72,48 @@ pub(crate) fn init_test_app(cx: &mut App) -> impl Drop + use<> {
         }
     }
     Restore(APP.with(|a| a.borrow_mut().replace(cx.to_async())))
+}
+
+/// GETs `url` with the app's HTTP client (the browser's `fetch`).
+#[cfg(target_arch = "wasm32")]
+fn fetch(url: String, follow: bool, done: Box<dyn FnOnce(Result<Vec<u8>, String>) + Send>) {
+    use futures_util::AsyncReadExt as _;
+    use gpui::http_client::{AsyncBody, RedirectPolicy, Request};
+
+    invoke(move || {
+        on_app(move |cx| {
+            let client = cx.http_client();
+            cx.spawn(async move |cx| {
+                let result = async {
+                    let request = Request::get(&url)
+                        .extension(if follow {
+                            RedirectPolicy::FollowAll
+                        } else {
+                            RedirectPolicy::NoFollow
+                        })
+                        .body(AsyncBody::default())
+                        .map_err(|e| e.to_string())?;
+                    let mut response = client.send(request).await.map_err(|e| e.to_string())?;
+                    if !response.status().is_success() {
+                        return Err(format!("HTTP {}", response.status().as_u16()));
+                    }
+                    let mut bytes = Vec::new();
+                    response
+                        .body_mut()
+                        .read_to_end(&mut bytes)
+                        .await
+                        .map_err(|e| e.to_string())?;
+                    Ok(bytes)
+                }
+                .await;
+                cx.update(|cx| {
+                    done(result);
+                    flush(cx);
+                });
+            })
+            .detach();
+        });
+    });
 }
 
 /// Runs `f` on the main thread, soon (in order with other calls).

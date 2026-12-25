@@ -735,7 +735,7 @@ pub(crate) fn draw_content(cx: &mut DrawCx<'_>, view: &NshView, world: Mat4) {
     crate::image::draw(cx, &state);
     match cx.measured {
         Some(_) => {
-            let start = std::time::Instant::now();
+            let start = nsh_core::time::Instant::now();
             crate::canvas::draw(cx, &state);
             if let Some((_, ms)) = &mut cx.measured {
                 *ms += start.elapsed().as_secs_f64() * 1e3;
@@ -860,7 +860,7 @@ impl Element for SurfaceElement {
             window.scale_factor(),
         );
         crate::system::window_prepaint(surface, window, cx);
-        let start = std::time::Instant::now();
+        let start = nsh_core::time::Instant::now();
         if surface.wants_frames() {
             surface.tick();
         }
@@ -893,7 +893,7 @@ impl Element for SurfaceElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let start = std::time::Instant::now();
+        let start = nsh_core::time::Instant::now();
         let surface = self.surface.clone();
         let dark = crate::system::dark(&surface);
         // Embedded with a theme, the surface is drawn on the host's

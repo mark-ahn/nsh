@@ -72,7 +72,6 @@ use std::{
         Arc, LazyLock, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
-    time::Instant,
 };
 
 use gpui::{Corners, RenderImage};
@@ -85,6 +84,7 @@ use nsh_core::{
         DiskCache, Frames, Images, Key, Lease, Natural, Request, Target, Want, animation,
         loader::{Context, Priority, Ticket, loader},
     },
+    time::Instant,
 };
 use rustc_hash::FxHashMap;
 
@@ -135,6 +135,7 @@ impl nsh_engine::Assets for AssetReader {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn base(&self) -> Option<AssetBase> {
         self.0.clone()
     }
@@ -385,6 +386,12 @@ fn reported_size(natural: Natural) -> Size<DevicePixels> {
 
 /// Queues `job` on the worker pool (started on first use).
 fn spawn(job: impl FnOnce() + Send + 'static) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        rt::invoke(job);
+        return;
+    }
+    #[allow(unreachable_code)]
     type Job = Box<dyn FnOnce() + Send>;
     static POOL: OnceLock<crossbeam_channel::Sender<Job>> = OnceLock::new();
     let tx = POOL.get_or_init(|| {

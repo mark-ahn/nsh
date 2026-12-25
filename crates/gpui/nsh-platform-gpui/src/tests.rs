@@ -2,15 +2,13 @@
 //! `shot`, which turns on GPUI's test support): a surface drawn by GPUI
 //! and given GPUI's input, with the engine running on its own thread.
 
-use std::{
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{rc::Rc, time::Duration};
 
 use gpui::{
     AnyElement, App as GpuiApp, Entity, Focusable, IntoElement, Styled, TestAppContext,
     VisualTestContext, Window, div,
 };
+use nsh_core::time::Instant;
 
 use crate::{App, AppOptions, AppView, Bundle, NativeComponent, Root};
 

@@ -12,7 +12,7 @@ pub(crate) fn enable() {
 }
 
 /// On Linux the app's display is the one nobody sees.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 pub(crate) fn enable() {}
 
 #[cfg(windows)]

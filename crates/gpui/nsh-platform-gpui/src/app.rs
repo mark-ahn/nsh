@@ -1244,7 +1244,10 @@ fn engine_config(options: &AppOptions, app: App) -> EngineConfig {
         limits: options.limits,
         ui_sets: ui_sets(),
         runtime: None,
+        #[cfg(not(target_arch = "wasm32"))]
         support_dir: nsh_engine::support_dir(),
+        #[cfg(target_arch = "wasm32")]
+        support_dir: None,
         data_dir: options.data_dir.clone(),
         cache: options.cache.clone(),
         storage: options.storage.clone(),

@@ -16,6 +16,16 @@ pub(crate) use mac::*;
 use nsh_core::{Bounds, Points};
 #[cfg(windows)]
 pub(crate) use win::*;
+#[cfg(target_arch = "wasm32")]
+mod web {
+    use super::*;
+    pub(crate) fn set(_: &Window, _: Option<Area>) {}
+    pub(crate) fn drawn(_: &Window) {}
+    pub(crate) fn shown(_: &Window) {}
+    pub(crate) fn removing(_: &Window) {}
+}
+#[cfg(target_arch = "wasm32")]
+pub(crate) use web::*;
 
 /// Where a `"box-none"` window takes the pointer, in its coordinates
 /// (points from its top left corner); `None` once it is gone.

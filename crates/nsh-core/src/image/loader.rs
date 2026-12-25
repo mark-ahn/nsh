@@ -46,11 +46,11 @@ use std::{
         Arc, Condvar, LazyLock, Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use super::{DiskCache, ImageData};
-use crate::{ImageSource, access::Access};
+use crate::{ImageSource, access::Access, time::Instant};
 
 /// Downloads and reads at once.
 pub const DOWNLOADS: usize = 6;
@@ -608,6 +608,13 @@ impl Loader {
             done(Err(error));
             return Ticket::done();
         }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = (priority, progress);
+            self.read_on_web(key, location, context, done);
+            return Ticket::done();
+        }
+        #[allow(unreachable_code)]
         self.start_reads();
         let mut reads = lock(&self.reads);
         // A read of the key may have ended since: it kept its bytes (or its
@@ -814,6 +821,16 @@ impl Loader {
         priority: Priority,
         job: impl FnOnce() + Send + 'static,
     ) -> Ticket {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = priority;
+            match WEB.get() {
+                Some(web) => (web.defer)(Box::new(job)),
+                None => job(),
+            }
+            return Ticket::done();
+        }
+        #[allow(unreachable_code)]
         let key = (priority, Reverse(self.seq.fetch_add(1, Ordering::Relaxed)));
         let spawn = {
             let mut decodes = lock(&self.decodes);
@@ -985,6 +1002,73 @@ pub fn read_now(location: &Location, context: &Context) -> Result<ImageData, Str
     read(location, context, &AtomicBool::new(false), &mut |_, _| {})
 }
 
+/// What the loader runs on in a browser, where nothing may block and there
+/// are no threads: set by the backend, once.
+#[cfg(target_arch = "wasm32")]
+pub struct Web {
+    /// Runs a job soon, on the main thread.
+    pub defer: fn(Box<dyn FnOnce() + Send>),
+    /// GETs a URL; the flag says whether redirects may be followed.
+    pub fetch: fn(String, bool, Box<dyn FnOnce(Result<Vec<u8>, String>) + Send>),
+}
+
+/// The backend's [`Web`].
+#[cfg(target_arch = "wasm32")]
+pub static WEB: OnceLock<Web> = OnceLock::new();
+
+#[cfg(target_arch = "wasm32")]
+impl Loader {
+    fn read_on_web(
+        &'static self,
+        key: String,
+        location: Location,
+        context: &Context,
+        done: BytesDone,
+    ) {
+        let Some(web) = WEB.get() else {
+            return done(Err("the image loader has no web backend".into()));
+        };
+        let finish = move |result: Result<ImageData, String>| {
+            if let Ok(bytes) = &result {
+                self.keep_encoded(&key, bytes);
+            }
+            done(result);
+        };
+        match location {
+            Location::Url(url) => {
+                // The browser follows redirects unseen, so an app with
+                // capabilities, whose every hop is checked, follows none.
+                let follow = context.access.is_unrestricted();
+                let named = url.clone();
+                (web.fetch)(
+                    url,
+                    follow,
+                    Box::new(move |result| {
+                        finish(match result {
+                            Ok(bytes) if bytes.len() as u64 > MAX_BYTES => {
+                                Err(format!("{named}: larger than {MAX_BYTES} bytes"))
+                            }
+                            Ok(bytes) => Ok(bytes.into()),
+                            Err(error) => Err(format!("{named}: {error}")),
+                        });
+                    }),
+                );
+            }
+            location => {
+                let context = context.clone();
+                (web.defer)(Box::new(move || {
+                    finish(read(
+                        &location,
+                        &context,
+                        &AtomicBool::new(false),
+                        &mut |_, _| {},
+                    ));
+                }));
+            }
+        }
+    }
+}
+
 /// Reads up to [`MAX_BYTES`] from the file at `path`: for an app with `fs.read` roots, through the
 /// root that holds it, so a link made after the check is not followed out
 /// of it ([`crate::access::MediaFiles::open`]).
@@ -993,7 +1077,14 @@ pub fn read_file(
     files: &crate::access::MediaFiles,
 ) -> Result<ImageData, String> {
     use std::io::Read;
-    let file = match files.open(path) {
+    #[cfg(target_arch = "wasm32")]
+    let opened: Option<std::io::Result<std::fs::File>> = {
+        let _ = files;
+        None
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let opened = files.open(path);
+    let file = match opened {
         Some(file) => file,
         None => std::fs::File::open(path),
     }
@@ -1064,7 +1155,7 @@ fn download(
     Ok(fetched)
 }
 
-#[cfg(feature = "loader")]
+#[cfg(all(feature = "loader", not(target_arch = "wasm32")))]
 fn ureq_download(
     url: &str,
     access: &Access,
@@ -1075,7 +1166,7 @@ fn ureq_download(
     http::download(url, access, headers, cancelled, progress)
 }
 
-#[cfg(not(feature = "loader"))]
+#[cfg(not(all(feature = "loader", not(target_arch = "wasm32"))))]
 fn ureq_download(
     _url: &str,
     _access: &Access,
@@ -1086,7 +1177,7 @@ fn ureq_download(
     Err("this build has no transport for remote images".into())
 }
 
-#[cfg(feature = "loader")]
+#[cfg(all(feature = "loader", not(target_arch = "wasm32")))]
 mod http {
     use std::{
         io::Read,

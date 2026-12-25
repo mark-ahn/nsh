@@ -27,11 +27,13 @@ use std::{
 
 use crossbeam_channel::{Receiver, Sender};
 use nsh_core::{EventKind, EventPayload, MountBatch, MountItem, NodeId, Points, ROOT_ID, Size};
-use nsh_engine::{
-    AppError, Engine, EngineConfig, EngineControl, Environment, MainThreadTask, MountSink,
-};
+#[cfg(not(target_arch = "wasm32"))]
+use nsh_engine::Engine;
+use nsh_engine::{AppError, EngineConfig, EngineControl, Environment, MainThreadTask, MountSink};
 use rustc_hash::FxHashMap;
 
+#[cfg(target_arch = "wasm32")]
+use crate::local::Engine;
 use crate::{
     animation::UiAnimation,
     mount::Mounter,
@@ -257,7 +259,7 @@ pub(crate) struct Surface {
     test_model: RefCell<Option<std::sync::Arc<nsh_testing::agent::Model>>>,
     /// Frame statistics, while they are logged ([`crate::stats`]).
     pub(crate) stats: RefCell<Option<crate::stats::FrameStats>>,
-    epoch: std::time::Instant,
+    epoch: nsh_core::time::Instant,
     on_error: Handler<dyn Fn(&AppError)>,
     /// A dev session's error overlay: hears the errors besides `on_error`.
     #[cfg(feature = "dev")]
@@ -364,7 +366,7 @@ impl Surface {
             #[cfg(feature = "dev")]
             test_model: RefCell::default(),
             stats: RefCell::new(None),
-            epoch: std::time::Instant::now(),
+            epoch: nsh_core::time::Instant::now(),
             on_error: RefCell::new(None),
             #[cfg(feature = "dev")]
             on_dev_error: RefCell::new(None),
@@ -495,8 +497,11 @@ impl Surface {
         ) {
             Ok(engine) => {
                 // The app's downloaded images go through its disk cache.
-                crate::image::set_disk_cache(self, engine.image_cache());
-                *self.media_files.borrow_mut() = engine.media_files();
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    crate::image::set_disk_cache(self, engine.image_cache());
+                    *self.media_files.borrow_mut() = engine.media_files();
+                }
                 // The test moves its clock through the engine.
                 #[cfg(feature = "dev")]
                 if let Some(model) = &*self.test_model.borrow() {
@@ -579,6 +584,8 @@ impl Surface {
     }
 
     pub(crate) fn control(&self, f: impl FnOnce(&EngineControl)) {
+        #[cfg(target_arch = "wasm32")]
+        crate::local::pump_all();
         if let Some(control) = &*self.control.borrow() {
             f(control);
         }

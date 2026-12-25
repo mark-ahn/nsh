@@ -13,7 +13,7 @@ use std::{
         Mutex,
         atomic::{AtomicU32, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use gpui::{App, Context, Window, WindowHandle};
@@ -21,6 +21,7 @@ use nsh_core::{
     NodeId, ROOT_ID,
     desktop::WindowState,
     geometry::{Bounds, Point, Points, Size, point},
+    time::Instant,
 };
 use nsh_testing::agent::{Key, Native};
 
