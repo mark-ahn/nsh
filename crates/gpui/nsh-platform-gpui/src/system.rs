@@ -1640,6 +1640,14 @@ fn clipboard_answer(id: u32, has: bool, text: Option<String>) -> EventPayload {
     EventPayload::Map(fields)
 }
 
+/// Runs `job` on a thread of its own; here in a browser, which has none.
+fn off_main(job: impl FnOnce() + Send + 'static) {
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::spawn(job);
+    #[cfg(target_arch = "wasm32")]
+    job();
+}
+
 /// `Clipboard.writeImage`: the image of a `data:` URI on GPUI's clipboard,
 /// in its own format when GPUI knows it.
 /// `Picker.pickImages`: GPUI's open dialog. It filters nothing, so the
@@ -1661,7 +1669,7 @@ fn pick_images(surface: &Rc<Surface>, id: u32, request: nsh_core::picker::PickRe
             let paths = paths
                 .await
                 .ok()
-                .and_then(Result::ok)
+                .and_then(|paths| paths.inspect_err(|e| log::warn!("Picker: {e}")).ok())
                 .flatten()
                 .unwrap_or_default();
             let extensions = nsh_core::picker::dialog_extensions(&request);
@@ -1673,7 +1681,7 @@ fn pick_images(surface: &Rc<Surface>, id: u32, request: nsh_core::picker::PickRe
                         .is_some_and(|e| extensions.contains(&e.to_ascii_lowercase().as_str()))
                 })
                 .collect();
-            std::thread::spawn(move || {
+            off_main(move || {
                 let files = nsh_core::picker::read_files(&paths, &request);
                 control.dispatch_event(
                     ROOT_ID,
@@ -1704,13 +1712,13 @@ fn pick_files(surface: &Rc<Surface>, id: u32, request: nsh_core::picker::FilePic
             let paths: Vec<_> = paths
                 .await
                 .ok()
-                .and_then(Result::ok)
+                .and_then(|paths| paths.inspect_err(|e| log::warn!("Picker: {e}")).ok())
                 .flatten()
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|p| nsh_core::file_dialog::passes(&request.filters, p))
                 .collect();
-            std::thread::spawn(move || {
+            off_main(move || {
                 let files = nsh_core::picker::read_picked_files(&paths, &request);
                 control.dispatch_event(
                     ROOT_ID,
@@ -1841,7 +1849,7 @@ fn read_clipboard_image(key: u64, id: u32, has_only: bool) {
             Some(image) if !has_only => image,
             other => return answer(clipboard::image_answer(id, other.is_some(), None)),
         };
-        std::thread::spawn(move || {
+        off_main(move || {
             let png = match clipboard::Image::sniff(&image.bytes) {
                 Some(_) => None,
                 None => to_png(&image.bytes),

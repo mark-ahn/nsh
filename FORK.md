@@ -35,7 +35,7 @@ build needs a clang with the wasm target: set `CC_wasm32_unknown_unknown` and `A
 - Images: read with GPUI's HTTP client (the browser's `fetch`) and decoded on the main thread
   (`crates/nsh-core/src/image/loader.rs`).
 - Clocks: `nsh_core::time::Instant` in place of `std::time::Instant` (the same type on native).
-- What needs an operating system (windows, system settings, pickers) does nothing on wasm.
+- What needs an operating system (windows, system settings) does nothing on wasm. Pickers answer as if cancelled.
 - `Date`'s local time is UTC on wasm: QuickJS's C shim (`quickjs-jit-sys`) knows no time zone.
 
 Not available on wasm yet: `net`, `websocket`, `shader`, `webview`, `crypto`, `zlib`, `updater`, and the features of
